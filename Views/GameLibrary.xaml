@@ -1,94 +1,203 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="BagrutProject_2027.Views.GameLibrary"
-             Title="GameLibrary"
-             BackgroundColor="#F5F7FB">
-    <CollectionView
-        ItemsSource="{Binding}"
-        Margin="16"
-        SelectionMode="None">
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    x:Class="BagrutProject_2027.Views.GameLibrary"
+    Title="Game Library"
+    BackgroundColor="#F5F7FB">
 
-        <!-- Two cards per row -->
-        <CollectionView.ItemsLayout>
-            <GridItemsLayout
-                Orientation="Vertical"
-                Span="2"
-                HorizontalItemSpacing="12"
-                VerticalItemSpacing="12" />
-        </CollectionView.ItemsLayout>
+    <Grid RowDefinitions="Auto,*">
 
-        <!-- Defines the appearance of one game card -->
-        <CollectionView.ItemTemplate>
-            <DataTemplate>
+        <!-- HEADER -->
+        <Grid
+            Grid.Row="0"
+            ColumnDefinitions="*,Auto"
+            Padding="16,10">
 
-                <Border
-                    Padding="12"
+            <Label
+                Grid.Column="0"
+                Text="Game Library"
+                FontSize="24"
+                FontAttributes="Bold"
+                TextColor="#172033"
+                VerticalOptions="Center" />
+
+            <!-- Three horizontal lines -->
+            <Button
+                Grid.Column="1"
+                Text="☰"
+                FontSize="27"
+                WidthRequest="48"
+                HeightRequest="48"
+                Padding="0"
+                BackgroundColor="Transparent"
+                TextColor="#172033"
+                Command="{Binding ToggleMenuCommand}" />
+
+        </Grid>
+
+        <!-- GAME LIBRARY -->
+        <CollectionView
+            Grid.Row="1"
+            ItemsSource="{Binding Games}"
+            Margin="16,0,16,16"
+            SelectionMode="None">
+
+            
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout
+                    Orientation="Vertical"
+                    Span="2"
+                    HorizontalItemSpacing="12"
+                    VerticalItemSpacing="12" />
+            </CollectionView.ItemsLayout>
+
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+
+                    <Border
+                        Padding="12"
+                        BackgroundColor="White"
+                        Stroke="#D9E0EA"
+                        StrokeThickness="1">
+
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="14" />
+                        </Border.StrokeShape>
+
+                        <Grid
+                            RowDefinitions="130,Auto,Auto,Auto,Auto"
+                            RowSpacing="8">
+
+                            <!-- Cover -->
+                            <Image
+                                Grid.Row="0"
+                                Source="{Binding CoverImageURL}"
+                                HeightRequest="130" 
+                                Aspect="AspectFit" />
+
+                            <!-- Title -->
+                            <Label
+                                Grid.Row="1"
+                                Text="{Binding Title}"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                TextColor="#172033" />
+
+                            <!-- Genre -->
+                            <Label
+                                Grid.Row="2"
+                                Text="{Binding genre,
+                                    StringFormat='Genre: {0}'}"
+                                FontSize="12"
+                                TextColor="#526071" />
+
+                            <!-- Release date -->
+                            <Label
+                                Grid.Row="3"
+                                Text="{Binding releaseDate,
+                                    StringFormat='Released: {0}'}"
+                                FontSize="12"
+                                TextColor="#526071" />
+
+                            <!-- Platforms and Add button -->
+                            <Grid
+                                Grid.Row="4"
+                                ColumnDefinitions="*,Auto"
+                                ColumnSpacing="5">
+
+                                <HorizontalStackLayout
+                                    Grid.Column="0"
+                                    BindableLayout.ItemsSource="{Binding GameConsoles}"
+                                    Spacing="5"
+                                    VerticalOptions="Center">
+
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate>
+                                            
+                                            <Image
+                                                Source="{Binding GameConsoleIcon}"
+                                                WidthRequest="24"
+                                                HeightRequest="24"
+                                                Aspect="AspectFit" />
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+
+                                </HorizontalStackLayout>
+
+                                <!-- Add button -->
+                                <Button
+                                    Grid.Column="1"
+                                    Text="＋"
+                                    FontSize="21"
+                                    WidthRequest="42"
+                                    HeightRequest="38"
+                                    Padding="0"
+                                    CornerRadius="10"
+                                    BackgroundColor="#27864A"
+                                    TextColor="White"
+
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}},
+                                        Path=BindingContext.AddToWishlistCommand}"
+
+                                    CommandParameter="{Binding .}" />
+
+                            </Grid>
+
+                        </Grid>
+
+                    </Border>
+
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+
+        </CollectionView>
+
+        <!-- DROPDOWN MENU -->
+        <Border
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            HorizontalOptions="End"
+            VerticalOptions="Start"
+            Margin="0,60,16,0"
+            Padding="8"
+            WidthRequest="165"
+            BackgroundColor="White"
+            Stroke="#D9E0EA"
+            StrokeThickness="1"
+            IsVisible="{Binding IsMenuOpen}"
+            ZIndex="10">
+
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="12" />
+            </Border.StrokeShape>
+
+            <VerticalStackLayout Spacing="5">
+
+                <!-- Wishlist option -->
+                <Button
+                    Text="♡  Wishlist"
                     BackgroundColor="White"
-                    Stroke="#D9E0EA"
-                    StrokeThickness="1">
+                    TextColor="#172033"
+                    HorizontalOptions="Fill"
+                    Command="{Binding OpenWishlistCommand}" />
 
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="14" />
-                    </Border.StrokeShape>
+                <BoxView
+                    HeightRequest="1"
+                    Color="#E5E7EB" />
 
-                    <VerticalStackLayout Spacing="8">
+                <!-- Logout option -->
+                <Button
+                    Text="⇥  Logout"
+                    BackgroundColor="White"
+                    TextColor="#B83232"
+                    HorizontalOptions="Fill"
+                    Command="{Binding LogoutCommand}" />
 
-                        <!-- Cover image -->
-                        <Image
-                            Source="{Binding CoverImageURL}"
-                            HeightRequest="130"
-                            HorizontalOptions="Fill"
-                            Aspect="AspectFit" />
+            </VerticalStackLayout>
 
-                        <!-- Title -->
-                        <Label
-                            Text="{Binding Title}"
-                            FontSize="15"
-                            FontAttributes="Bold"
-                            TextColor="#172033"
-                            LineBreakMode="WordWrap" />
+        </Border>
 
-                        <!-- Genre -->
-                        <Label
-                            Text="{Binding genre,
-                                StringFormat='Genre: {0}'}"
-                            FontSize="12"
-                            TextColor="#526071" />
-
-                        <!-- Release date -->
-                        <Label
-                            Text="{Binding releaseDate,
-                                StringFormat='Released: {0}'}"
-                            FontSize="12"
-                            TextColor="#526071" />
-
-                        <!-- Platform icons -->
-                        <HorizontalStackLayout
-                            BindableLayout.ItemsSource="{Binding GameConsoles}"
-                            Spacing="8"
-                            HorizontalOptions="Start">
-
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate>
-
-                                    <Image
-                                        Source="{Binding GameConsoleIcon}"
-                                        WidthRequest="28"
-                                        HeightRequest="28"
-                                        Aspect="AspectFit"
-                                        VerticalOptions="Center" />
-
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-
-                        </HorizontalStackLayout>
-
-                    </VerticalStackLayout>
-                </Border>
-
-            </DataTemplate>
-        </CollectionView.ItemTemplate>
-
-    </CollectionView>
+    </Grid>
 </ContentPage>

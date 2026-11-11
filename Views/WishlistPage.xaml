@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    x:Class="BagrutProject_2027.Views.WishlistPage"
+    Title="Wishlist"
+    BackgroundColor="#F5F7FB">
+
+    <Grid
+        Padding="16"
+        RowDefinitions="Auto,*"
+        RowSpacing="12">
+
+        <Label
+            Grid.Row="0"
+            Text="My Wishlist"
+            FontSize="25"
+            FontAttributes="Bold"
+            TextColor="#172033" />
+
+        <CollectionView
+            Grid.Row="1"
+            ItemsSource="{Binding Wishlist}"
+            SelectionMode="None">
+
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout
+                    Orientation="Vertical"
+                    Span="2"
+                    HorizontalItemSpacing="12"
+                    VerticalItemSpacing="12" />
+            </CollectionView.ItemsLayout>
+
+            <!-- Shown when there are no games -->
+            <CollectionView.EmptyView>
+                <VerticalStackLayout
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center"
+                    Spacing="8">
+
+                    <Label
+                        Text="Your Wishlist is empty"
+                        FontSize="19"
+                        FontAttributes="Bold"
+                        TextColor="#526071"
+                        HorizontalTextAlignment="Center" />
+
+                    <Label
+                        Text="Add games from the Game Library!"
+                        FontSize="14"
+                        TextColor="#7A8797"
+                        HorizontalTextAlignment="Center" />
+
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+
+                    <Border
+                        Padding="12"
+                        BackgroundColor="White"
+                        Stroke="#D9E0EA"
+                        StrokeThickness="1">
+
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="14" />
+                        </Border.StrokeShape>
+
+                        <Grid
+                            RowDefinitions="130,Auto,Auto,Auto,Auto"
+                            RowSpacing="8">
+
+                            <!-- Cover -->
+                            <Image
+                                Grid.Row="0"
+                                Source="{Binding CoverImageURL}"
+                                HeightRequest="130"
+                                Aspect="AspectFit" />
+
+                            <!-- Title -->
+                            <Label
+                                Grid.Row="1"
+                                Text="{Binding Title}"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                TextColor="#172033" />
+
+                            <!-- Genre -->
+                            <Label
+                                Grid.Row="2"
+                                Text="{Binding genre,
+                                    StringFormat='Genre: {0}'}"
+                                FontSize="12"
+                                TextColor="#526071" />
+
+                            <!-- Release date -->
+                            <Label
+                                Grid.Row="3"
+                                Text="{Binding releaseDate,
+                                    StringFormat='Released: {0}'}"
+                                FontSize="12"
+                                TextColor="#526071" />
+
+                            <!-- Platform icons and Remove button -->
+                            <Grid
+                                Grid.Row="4"
+                                ColumnDefinitions="*,Auto"
+                                ColumnSpacing="5">
+
+                                <HorizontalStackLayout
+                                    Grid.Column="0"
+                                    BindableLayout.ItemsSource="{Binding GameConsoles}"
+                                    Spacing="5"
+                                    VerticalOptions="Center">
+
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate>
+                                            <Image
+                                                Source="{Binding GameConsoleIcon}"
+                                                WidthRequest="24"
+                                                HeightRequest="24"
+                                                Aspect="AspectFit" />
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+
+                                </HorizontalStackLayout>
+
+                                <!-- Remove button -->
+                                <Button
+                                    Grid.Column="1"
+                                    Text="Remove"
+                                    FontSize="11"
+                                    Padding="8,0"
+                                    HeightRequest="36"
+                                    CornerRadius="10"
+                                    BackgroundColor="#B83232"
+                                    TextColor="White"
+
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}},
+                                        Path=BindingContext.RemoveFromWishlistCommand}"
+
+                                    CommandParameter="{Binding .}" />
+
+                            </Grid>
+
+                        </Grid>
+
+                    </Border>
+
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+
+        </CollectionView>
+
+    </Grid>
+</ContentPage>

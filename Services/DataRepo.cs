@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using Microsoft.Maui.Storage;
 
 namespace BagrutProject_2027.Services
 {
@@ -178,6 +180,122 @@ namespace BagrutProject_2027.Services
                 }
             };
         }
+        #endregion
+
+        #region Wishlist
+
+        // The currently logged-in user.
+        public static User? CurrentUser { get; private set; }
+
+        // The Wishlist collection.
+        public static ObservableCollection<Game> Wishlist { get; }
+            = new ObservableCollection<Game>();
+
+        // Called after a successful login.
+        public static void SetCurrentUser(User user)
+        {
+            CurrentUser = user;
+            LoadWishlist(user.Email);
+        }
+
+        // Each user gets a different storage key.
+        private static string GetWishlistKey(string email)
+        {
+            return "wishlist_" + email.Trim().ToLowerInvariant();
+        }
+
+        // Add a games to wishlist.
+        // Returns false if the game is already in the Wishlist.
+        // and when the user isnt logged in they cannot add games to the wishlist
+        public static bool AddToWishlist(Game game)
+        {
+            if (CurrentUser == null || game == null)
+                return false;
+
+            // Prevent duplicates.
+            if (Wishlist.Any(g => g.GameId == game.GameId))
+                return false;
+
+            Wishlist.Add(game);
+
+            SaveWishlist();
+
+            return true;
+        }
+
+        // Remove a game.
+        public static bool RemoveFromWishlist(Game game)
+        {
+            if (game == null)
+                return false;
+
+            Game? existingGame = Wishlist.FirstOrDefault(
+                g => g.GameId == game.GameId);
+
+            if (existingGame == null)
+                return false;
+
+            Wishlist.Remove(existingGame);
+
+            SaveWishlist();
+
+            return true;
+        }
+
+        // Save the Wishlist to the device.
+        private static void SaveWishlist()
+        {
+            if (CurrentUser == null)
+                return;
+
+            List<int> gameIds = Wishlist
+                .Select(g => g.GameId)
+                .ToList();
+
+            string json = JsonSerializer.Serialize(gameIds);
+
+            Preferences.Set(
+                GetWishlistKey(CurrentUser.Email),
+                json);
+        }
+
+        // Load a user's saved Wishlist.
+        private static void LoadWishlist(string email)
+        {
+            Wishlist.Clear();
+
+            string key = GetWishlistKey(email);
+
+            string json = Preferences.Get(key, string.Empty);
+
+            if (string.IsNullOrWhiteSpace(json))
+                return;
+
+            try
+            {
+                List<int> gameIds =
+                    JsonSerializer.Deserialize<List<int>>(json)
+                    ?? new List<int>();
+
+                foreach (Game game in Games.Where(
+                    g => gameIds.Contains(g.GameId)))
+                {
+                    Wishlist.Add(game);
+                }
+            }
+            catch (JsonException)
+            {
+                Preferences.Remove(key);
+            }
+        }
+
+        // Log out without deleting the saved Wishlist.
+        public static void Logout()
+        {
+            CurrentUser = null;
+            Wishlist.Clear();
+        }
+
         #endregion
 
         #region new way of checking if the email is already registered

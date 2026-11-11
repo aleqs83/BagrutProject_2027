@@ -4,7 +4,7 @@ using System.Text;
 
 namespace BagrutProject_2027.Models
 {
-    internal class Game
+    public class Game
     {
         public int GameId{ get; set; }
         public string? Title { get; set; }

@@ -120,9 +120,10 @@ namespace BagrutProject_2027.ViewModels
                 return;
             }
 
-            ShowMessage(
-                "Login successful!",
-                Colors.Green);
+            // Load this user's personal Wishlist.
+            DataRepo.SetCurrentUser(user);
+
+            ShowMessage("Login successful!",Colors.Green);
 
             await Task.Delay(700);
 
