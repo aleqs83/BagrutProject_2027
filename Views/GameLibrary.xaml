@@ -141,8 +141,20 @@
                                     Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}},
                                         Path=BindingContext.AddToWishlistCommand}"
 
-                                    CommandParameter="{Binding .}" />
+                                    CommandParameter="{Binding .}" >
+                                    <Button.Triggers>
+                                        <DataTrigger
+                                            TargetType="Button"
+                                            Binding="{Binding IsInWishlist}"  
+                                            Value="True">
 
+                                            <Setter Property="Text" Value="✓" />
+                                            <Setter Property="IsEnabled" Value="False" />
+                                            <Setter Property="BackgroundColor" Value="#7A8797" />
+
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
                             </Grid>
 
                         </Grid>

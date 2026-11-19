@@ -217,6 +217,7 @@ namespace BagrutProject_2027.Services
                 return false;
 
             Wishlist.Add(game);
+            game.IsInWishlist = true;
 
             SaveWishlist();
 
@@ -236,7 +237,7 @@ namespace BagrutProject_2027.Services
                 return false;
 
             Wishlist.Remove(existingGame);
-
+            existingGame.IsInWishlist = false;
             SaveWishlist();
 
             return true;
@@ -254,15 +255,16 @@ namespace BagrutProject_2027.Services
 
             string json = JsonSerializer.Serialize(gameIds);
 
-            Preferences.Set(
-                GetWishlistKey(CurrentUser.Email),
-                json);
+            Preferences.Set(GetWishlistKey(CurrentUser.Email), json);
         }
 
         // Load a user's saved Wishlist.
         private static void LoadWishlist(string email)
         {
             Wishlist.Clear();
+
+            foreach (Game game in Games)
+                game.IsInWishlist = false;
 
             string key = GetWishlistKey(email);
 
@@ -273,14 +275,13 @@ namespace BagrutProject_2027.Services
 
             try
             {
-                List<int> gameIds =
-                    JsonSerializer.Deserialize<List<int>>(json)
-                    ?? new List<int>();
+                
+                List<int> gameIds = JsonSerializer.Deserialize<List<int>>(json) ?? new List<int>();
 
-                foreach (Game game in Games.Where(
-                    g => gameIds.Contains(g.GameId)))
+                foreach (Game game in Games.Where( g => gameIds.Contains(g.GameId)))
                 {
                     Wishlist.Add(game);
+                    game.IsInWishlist = true;
                 }
             }
             catch (JsonException)
@@ -293,6 +294,10 @@ namespace BagrutProject_2027.Services
         public static void Logout()
         {
             CurrentUser = null;
+
+            foreach (Game game in Wishlist)
+                game.IsInWishlist = false;
+
             Wishlist.Clear();
         }
 
