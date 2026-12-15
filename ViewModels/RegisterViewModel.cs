@@ -213,7 +213,6 @@ namespace BagrutProject_2027.ViewModels
                 Email = email,
                 PName = firstName,
                 FName = lastName,
-                Password = password,
                 BirthDate = birth
             };
 
