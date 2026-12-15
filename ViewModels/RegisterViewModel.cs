@@ -174,15 +174,7 @@ namespace BagrutProject_2027.ViewModels
                 return;
             }
 
-            // Check for an existing account.
-            if (DataRepo.EmailExists(email))
-            {
-                ShowMessage(
-                    "This email is already registered",
-                    Colors.Red);
-
-                return;
-            }
+            // Supabase checks whether this email is already registered.
 
             // Check the birth date.
             if (birth > DateTime.Today)
@@ -225,7 +217,15 @@ namespace BagrutProject_2027.ViewModels
                 BirthDate = birth
             };
 
-            DataRepo.Add(newUser);
+            try
+            {
+                await DataRepo.RegisterAsync(newUser, password);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage($"Registration failed: {ex.Message}", Colors.Red);
+                return;
+            }
 
             // Clear the form after registration.
             Name = string.Empty;
@@ -240,7 +240,7 @@ namespace BagrutProject_2027.ViewModels
             IsConfirmPasswordHidden = true;
 
             ShowMessage(
-                "Registered successfully!",
+                "Account created in Supabase! If email confirmation is enabled, check your inbox before logging in.",
                 Colors.Green);
 
             await Task.Delay(700);
