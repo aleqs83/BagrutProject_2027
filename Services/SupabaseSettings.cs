@@ -5,7 +5,7 @@ namespace BagrutProject_2027.Services
         // Find these in Supabase Dashboard > Project Settings > API.
         // Use the Project URL and the publishable key (sb_publishable_...).
         // Never put a service_role or secret key in a mobile application.
-        public const string ProjectUrl = "https://YOUR-PROJECT-REF.supabase.co";
+        public const string ProjectUrl = "https://rzlkzhjbzgfbrwwfifst.supabase.co";
         public const string PublishableKey = "YOUR_SUPABASE_PUBLISHABLE_KEY";
     }
 }
