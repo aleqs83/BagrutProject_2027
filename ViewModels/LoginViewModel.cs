@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Threading.Tasks;
 using BagrutProject_2027.Services;
+using BagrutProject_2027.Models;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 
@@ -109,12 +110,22 @@ namespace BagrutProject_2027.ViewModels
                 return;
             }
 
-            var user = DataRepo.Login(email, password);
+            User? user;
+
+            try
+            {
+                user = await DataRepo.LoginAsync(email, password);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage($"Could not connect to Supabase: {ex.Message}", Colors.Red);
+                return;
+            }
 
             if (user == null)
             {
                 ShowMessage(
-                    "Wrong email or password",
+                    "Wrong email or password. If you just registered, check whether your email needs confirmation.",
                     Colors.Red);
 
                 return;
