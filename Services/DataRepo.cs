@@ -5,52 +5,15 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Net;
+using System.Threading.Tasks;
 using Microsoft.Maui.Storage;
 
 namespace BagrutProject_2027.Services
 {
     internal static class DataRepo// this class is used to store the users and their corresponding information
     {
-        #region A list of users with their corresponding information
-        public static List<User> Users = new List<User>()
-        {
-            new User { UserId = 1, Name = "admin", Email = "admin@gmail.com",
-                       Password = "123456", PName = "Admin", FName = "Test",
-                       BirthDate = new DateTime(1990, 1, 1) }
-        };
-
-        public static List<User> Users1 = new List<User>()
-        {
-            new User { UserId = 2, Name = "alex", Email = "alex@gmail.com",
-                       Password = "123456", PName = "Alex", FName = "void",
-                       BirthDate = new DateTime(2009, 1, 27) }
-        };
-        public static List<User> Users2 = new List<User>()
-        {
-            new User { UserId = 3, Name = "yonatan", Email = "yonatan@gmail.com",
-                       Password = "123456", PName = "Yonatan", FName = "potato",
-                       BirthDate = new DateTime(2009, 1, 3) }
-        };
-        public static List<User> Users3 = new List<User>()
-        {
-            new User { UserId = 4, Name = "yair", Email = "yair@gmail.com",
-                       Password = "123456", PName = "Yair", FName = "guata",
-                       BirthDate = new DateTime(2009 , 10, 4) }
-        };
-        #region Old commented-out code
-        // returns the user if email+password match, otherwise null
-        //public static User? Login(string email, string password)// checks if the email and password match a user in the list
-        //{
-        //    foreach (User u in Users)
-        //    {
-        //        if (u.Email == email && u.Password == password)
-        //            return u;
-        //    }
-        //    return null;
-        //}
-        #endregion
-
-        #endregion
+        private static readonly HttpClient Http = new HttpClient();
 
         #region A list of games with their corresponding information
         public static ObservableCollection<Game> Games { get; }
@@ -303,58 +266,126 @@ namespace BagrutProject_2027.Services
 
         #endregion
 
-        #region new way of checking if the email is already registered
-        // Search all sample user lists and newly registered users.
-        private static IEnumerable<User> AllUsers =>
-            Users.Concat(Users1)
-                 .Concat(Users2)
-                 .Concat(Users3);
+        #region Supabase Authentication
 
-        public static User? Login( string email, string password)
+        // Register the account in Supabase Auth. Passwords are sent only to
+        // Supabase Auth and are never saved in a local user list.
+        public static async Task RegisterAsync(User user, string password)
         {
-            return AllUsers.FirstOrDefault(user =>string.Equals
-            ( user.Email,email,StringComparison.OrdinalIgnoreCase) 
-            && user.Password == password);
+            var payload = new
+            {
+                email = user.Email.Trim(),
+                password,
+                data = new
+                {
+                    name = user.Name,
+                    first_name = user.PName,
+                    last_name = user.FName,
+                    birth_date = user.BirthDate.ToString("yyyy-MM-dd")
+                }
+            };
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                $"{SupabaseSettings.ProjectUrl.TrimEnd('/')}/auth/v1/signup");
+
+            request.Headers.Add("apikey", SupabaseSettings.PublishableKey);
+            request.Content = new StringContent(
+                JsonSerializer.Serialize(payload),
+                Encoding.UTF8,
+                "application/json");
+
+            using HttpResponseMessage response = await Http.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException(await GetSupabaseErrorAsync(response));
         }
 
-        public static bool EmailExists(string email)
+        // Sign in against Supabase. Null means the credentials were rejected.
+        public static async Task<User?> LoginAsync(string email, string password)
         {
-            return AllUsers.Any(user =>
-                string.Equals(
-                    user.Email,
-                    email,
-                    StringComparison.OrdinalIgnoreCase));
+            var payload = new { email = email.Trim(), password };
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                $"{SupabaseSettings.ProjectUrl.TrimEnd('/')}/auth/v1/token?grant_type=password");
+
+            request.Headers.Add("apikey", SupabaseSettings.PublishableKey);
+            request.Content = new StringContent(
+                JsonSerializer.Serialize(payload),
+                Encoding.UTF8,
+                "application/json");
+
+            using HttpResponseMessage response = await Http.SendAsync(request);
+
+            if (response.StatusCode == HttpStatusCode.BadRequest ||
+                response.StatusCode == HttpStatusCode.Unauthorized)
+                return null;
+
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException(await GetSupabaseErrorAsync(response));
+
+            using JsonDocument document =
+                JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+            JsonElement root = document.RootElement;
+            if (!root.TryGetProperty("user", out JsonElement authUser))
+                throw new InvalidOperationException(
+                    "Supabase signed in, but did not return user information.");
+
+            authUser.TryGetProperty("user_metadata", out JsonElement metadata);
+
+            return new User
+            {
+                UserId = 0,
+                Email = GetJsonString(authUser, "email"),
+                Name = GetJsonString(metadata, "name"),
+                PName = GetJsonString(metadata, "first_name"),
+                FName = GetJsonString(metadata, "last_name"),
+                BirthDate = DateTime.TryParse(
+                    GetJsonString(metadata, "birth_date"),
+                    out DateTime birthDate) ? birthDate : DateTime.MinValue
+            };
         }
 
-        public static void Add(User user)
+        private static string GetJsonString(JsonElement element, string propertyName)
         {
-            user.UserId = AllUsers
-                .Select(existingUser => existingUser.UserId)
-                .DefaultIfEmpty(0)
-                .Max() + 1;
+            if (element.ValueKind == JsonValueKind.Object &&
+                element.TryGetProperty(propertyName, out JsonElement value) &&
+                value.ValueKind == JsonValueKind.String)
+                return value.GetString() ?? string.Empty;
 
-            // Newly registered users are added to Users.
-            Users.Add(user);
+            return string.Empty;
         }
+
+        private static async Task<string> GetSupabaseErrorAsync(
+            HttpResponseMessage response)
+        {
+            string body = await response.Content.ReadAsStringAsync();
+
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(body);
+                JsonElement root = document.RootElement;
+
+                foreach (string property in new[]
+                {
+                    "msg", "message", "error_description", "error"
+                })
+                {
+                    string message = GetJsonString(root, property);
+                    if (!string.IsNullOrWhiteSpace(message))
+                        return message;
+                }
+            }
+            catch (JsonException)
+            {
+                // Fall back to the HTTP status below.
+            }
+
+            return $"Supabase request failed ({(int)response.StatusCode} {response.ReasonPhrase}).";
+        }
+
         #endregion
 
-        #region Old commented-out code 
-        // true if this email is already registered
-        //public static bool EmailExists(string email)// checks if the email is already registered
-        //{
-        //    foreach (User u in Users)
-        //    {
-        //        if (u.Email == email)
-        //            return true;
-        //    }
-        //    return false;
-        //}
-
-        //public static void Add(User user)// adds a new user to the list of users
-        //{
-        //    user.UserId = Users.Count + 1;
-        //    Users.Add(user);
-        //}
-        #endregion
     }
 }
