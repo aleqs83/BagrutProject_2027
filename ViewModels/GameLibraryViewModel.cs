@@ -30,7 +30,7 @@ namespace BagrutProject_2027.ViewModels
         public GameLibraryViewModel()
         {
             AddToWishlistCommand =
-                new Command<Game>(AddGameToWishlist);
+                new Command<Game>(async game => await AddGameToWishlistAsync(game));
 
             ToggleMenuCommand =
                 new Command(ToggleMenu);
@@ -43,12 +43,32 @@ namespace BagrutProject_2027.ViewModels
         }
 
         // Adds the selected game.
-        private void AddGameToWishlist(Game game)
+        private async Task AddGameToWishlistAsync(Game game)
         {
             if (game == null)
                 return;
 
-            DataRepo.AddToWishlist(game);
+            if (DataRepo.CurrentUser == null)
+            {
+                await Shell.Current.DisplayAlertAsync(
+                    "Login required",
+                    "Please log in before adding games to your wishlist.",
+                    "OK");
+
+                return;
+            }
+
+            try
+            {
+                await DataRepo.AddToWishlistAsync(game);
+            }
+            catch (Exception ex)
+            {
+                await Shell.Current.DisplayAlertAsync(
+                    "Wishlist error",
+                    ex.Message,
+                    "OK");
+            }
         }
 
         // Opens and closes the dropdown.

@@ -15,6 +15,7 @@ namespace BagrutProject_2027.Services
     internal static class DataRepo// this class is used to store the users and their corresponding information
     {
         private static readonly HttpClient Http = new HttpClient();
+        private static string? _accessToken;
         private static bool gamesLoaded = false;
 
         #region A list of games with their corresponding information
@@ -151,7 +152,13 @@ namespace BagrutProject_2027.Services
         {
             // Avoid downloading the games repeatedly.
             if (gamesLoaded)
+            {
+                if(CurrentUser != null)
+                {
+                    await LoadWishlistAsync();
+                }
                 return;
+            }
 
             // Retrieve all three tables.
             List<GameDto> games =
@@ -198,11 +205,6 @@ namespace BagrutProject_2027.Services
 
                 Games.Add(game);
             }
-
-            // Restore the current user's wishlist using the online game IDs.
-            if (CurrentUser != null)
-                LoadWishlist(CurrentUser.Email);
-
             gamesLoaded = true;
         }
 
@@ -278,196 +280,153 @@ namespace BagrutProject_2027.Services
             [JsonPropertyName("platform_id")]
             public int PlatformId { get; set; }
         }
-
-        //// The five game definitions.
-        //return new ObservableCollection<Game>
-        //{
-        //    new Game
-        //    {
-        //        GameId = 1,
-        //        Title = "The Legend of Zelda: Breath of the Wild",
-        //        genre = "Action-adventure",
-        //        GameConsoles = new List<GameConsole>
-        //        {
-        //            gamePlatformDict["nintendo_switch"]
-        //        },
-        //        releaseDate = "March 3, 2017",
-        //        CoverImageURL =
-        //            "the_legend_of_zelda_breath_of_the_wild.jpg"
-        //    },
-
-        //    new Game
-        //    {
-        //        GameId = 2,
-        //        Title = "Super Mario Odyssey",
-        //        genre = "Platform",
-        //        GameConsoles = new List<GameConsole>
-        //        {
-        //            gamePlatformDict["nintendo_switch"]
-        //        },
-        //        releaseDate = "October 27, 2017",
-        //        CoverImageURL = "super_mario_odyssey.jpg"
-        //    },
-
-        //    new Game
-        //    {
-        //        GameId = 3,
-        //        Title = "Red Dead Redemption 2",
-        //        genre = "Action-adventure",
-        //        GameConsoles = new List<GameConsole>
-        //        {
-        //            gamePlatformDict["playstation_4"],
-        //            gamePlatformDict["xbox_one"],
-        //            gamePlatformDict["pc"]
-        //        },
-        //        releaseDate = "October 26, 2018",
-        //        CoverImageURL = "red_dead_red_2.jpg"
-        //    },
-
-        //    new Game
-        //    {
-        //        GameId = 4,
-        //        Title = "The Witcher 3: Wild Hunt",
-        //        genre = "Action role-playing",
-        //        GameConsoles = new List<GameConsole>
-        //        {
-        //            gamePlatformDict["playstation_4"],
-        //            gamePlatformDict["xbox_one"],
-        //            gamePlatformDict["pc"]
-        //        },
-        //        releaseDate = "May 19, 2015",
-        //        CoverImageURL = "witcher_3.jpg"
-        //    },
-
-        //    new Game
-        //    {
-        //        GameId = 5,
-        //        Title = "Minecraft",
-        //        genre = "Sandbox, survival",
-        //        GameConsoles = new List<GameConsole>
-        //        {
-        //            gamePlatformDict["pc"],
-        //            gamePlatformDict["nintendo_switch"],
-        //            gamePlatformDict["mobile"]
-        //        },
-        //        releaseDate = "November 18, 2011",
-        //        CoverImageURL = "minecraft_cover_fixed.png"
-        //    }
-        //};
         #endregion
 
         #region Wishlist
-
+        //doesnt need to be changed
         // The currently logged-in user.
         public static User? CurrentUser { get; private set; }
 
+        //doesnt need to be changed
         // The Wishlist collection.
         public static ObservableCollection<Game> Wishlist { get; }
             = new ObservableCollection<Game>();
 
         // Called after a successful login.
-        public static void SetCurrentUser(User user)
+        public static void SetCurrentUser(User user)//doesnt need to be changed
         {
             CurrentUser = user;
-            LoadWishlist(user.Email);
+
         }
 
-        // Each user gets a different storage key.
-        private static string GetWishlistKey(string email)
+        private class WishlistItemDto
         {
-            return "wishlist_" + email.Trim().ToLowerInvariant();
+            [JsonPropertyName("game_id")]
+            public int GameId { get; set; }
         }
 
-        // Add a games to wishlist.
-        // Returns false if the game is already in the Wishlist.
-        // and when the user isnt logged in they cannot add games to the wishlist
-        public static bool AddToWishlist(Game game)
+        private static HttpRequestMessage CreateAuthenticatedRequest(
+            HttpMethod method, string url)
         {
-            if (CurrentUser == null || game == null)
-                return false;
+            if (string.IsNullOrWhiteSpace(_accessToken))
+                throw new InvalidOperationException("You are not logged in.");
 
-            // Prevent duplicates.
-            if (Wishlist.Any(g => g.GameId == game.GameId))
-                return false;
+            var request = new HttpRequestMessage(method, url);
+            request.Headers.Add("apikey", SupabaseSettings.PublishableKey);
+            request.Headers.TryAddWithoutValidation(
+                "Authorization", $"Bearer {_accessToken}");
 
-            Wishlist.Add(game);
-            game.IsInWishlist = true;
-
-            SaveWishlist();
-
-            return true;
+            return request;
         }
 
-        // Remove a game.
-        public static bool RemoveFromWishlist(Game game)
+        public static async Task LoadWishlistAsync()
         {
-            if (game == null)
-                return false;
-
-            Game? existingGame = Wishlist.FirstOrDefault(
-                g => g.GameId == game.GameId);
-
-            if (existingGame == null)
-                return false;
-
-            Wishlist.Remove(existingGame);
-            existingGame.IsInWishlist = false;
-            SaveWishlist();
-
-            return true;
-        }
-
-        // Save the Wishlist to the device.
-        private static void SaveWishlist()
-        {
-            if (CurrentUser == null)
+            if (CurrentUser == null || string.IsNullOrWhiteSpace(_accessToken))
                 return;
 
-            List<int> gameIds = Wishlist
-                .Select(g => g.GameId)
-                .ToList();
-
-            string json = JsonSerializer.Serialize(gameIds);
-
-            Preferences.Set(GetWishlistKey(CurrentUser.Email), json);
-        }
-
-        // Load a user's saved Wishlist.
-        private static void LoadWishlist(string email)
-        {
             Wishlist.Clear();
 
             foreach (Game game in Games)
                 game.IsInWishlist = false;
 
-            string key = GetWishlistKey(email);
+            string userId = CurrentUser.UserId.ToString("D");
 
-            string json = Preferences.Get(key, string.Empty);
+            string url =
+                $"{SupabaseSettings.ProjectUrl.TrimEnd('/')}/rest/v1/wishlist_items" +
+                $"?select=game_id&user_id=eq.{Uri.EscapeDataString(userId)}";
 
-            if (string.IsNullOrWhiteSpace(json))
-                return;
+            using var request = CreateAuthenticatedRequest(HttpMethod.Get, url);
+            using HttpResponseMessage response = await Http.SendAsync(request);
 
-            try
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException(await GetSupabaseErrorAsync(response));
+
+            string json = await response.Content.ReadAsStringAsync();
+
+            List<WishlistItemDto> items =
+                JsonSerializer.Deserialize<List<WishlistItemDto>>(json) ?? new();
+
+            foreach (Game game in Games.Where(g => items.Any(i => i.GameId == g.GameId)))
             {
-
-                List<int> gameIds = JsonSerializer.Deserialize<List<int>>(json) ?? new List<int>();
-
-                foreach (Game game in Games.Where(g => gameIds.Contains(g.GameId)))
-                {
-                    Wishlist.Add(game);
-                    game.IsInWishlist = true;
-                }
-            }
-            catch (JsonException)
-            {
-                Preferences.Remove(key);
+                Wishlist.Add(game);
+                game.IsInWishlist = true;
             }
         }
 
-        // Log out without deleting the saved Wishlist.
+        public static async Task<bool> AddToWishlistAsync(Game game)
+        {
+            if (CurrentUser == null || game == null)
+                return false;
+
+            if (Wishlist.Any(g => g.GameId == game.GameId))
+                return false;
+
+            string url =
+                $"{SupabaseSettings.ProjectUrl.TrimEnd('/')}/rest/v1/wishlist_items";
+
+            var payload = new
+            {
+                user_id = CurrentUser.UserId,
+                game_id = game.GameId
+            };
+
+            using var request = CreateAuthenticatedRequest(HttpMethod.Post, url);
+
+            request.Headers.TryAddWithoutValidation("Prefer", "return=minimal");
+
+            request.Content = new StringContent(
+                JsonSerializer.Serialize(payload),
+                Encoding.UTF8,
+                "application/json");
+
+            using HttpResponseMessage response = await Http.SendAsync(request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(await GetSupabaseErrorAsync(response));
+            } 
+            Wishlist.Add(game);
+            game.IsInWishlist = true;
+
+            return true;
+        }
+
+        public static async Task<bool> RemoveFromWishlistAsync(Game game)
+        {
+            if (CurrentUser == null || game == null)
+                return false;
+
+            string userId = CurrentUser.UserId.ToString("D");
+
+            string url =
+                $"{SupabaseSettings.ProjectUrl.TrimEnd('/')}/rest/v1/wishlist_items" +
+                $"?user_id=eq.{Uri.EscapeDataString(userId)}" +
+                $"&game_id=eq.{game.GameId}";
+
+            using var request = CreateAuthenticatedRequest(HttpMethod.Delete, url);
+
+            using HttpResponseMessage response = await Http.SendAsync(request);
+
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException(await GetSupabaseErrorAsync(response));
+
+            Game? existing = Wishlist.FirstOrDefault(
+                g => g.GameId == game.GameId);
+
+            if (existing == null)
+                return false;
+
+            Wishlist.Remove(existing);
+            existing.IsInWishlist = false;
+
+            return true;
+        }
+
+
         public static void Logout()
         {
             CurrentUser = null;
+            _accessToken = null;
 
             foreach (Game game in Wishlist)
                 game.IsInWishlist = false;
@@ -538,16 +497,29 @@ namespace BagrutProject_2027.Services
             using JsonDocument document =
                 JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 
-            JsonElement root = document.RootElement;
+            JsonElement root = document.RootElement;//im right here man notice me
+
             if (!root.TryGetProperty("user", out JsonElement authUser))
                 throw new InvalidOperationException(
                     "Supabase signed in, but did not return user information.");
+
+            string userIdText = GetJsonString(authUser, "id");
+
+            if (!Guid.TryParse(userIdText, out Guid userId))
+                throw new InvalidOperationException(
+                    "Supabase returned an invalid user ID.");
+
+            _accessToken = GetJsonString(root, "access_token");
+
+            if (string.IsNullOrWhiteSpace(_accessToken))
+                throw new InvalidOperationException(
+                    "Supabase did not return an access token.");
 
             authUser.TryGetProperty("user_metadata", out JsonElement metadata);
 
             return new User
             {
-                UserId = 0,
+                UserId = userId,
                 Email = GetJsonString(authUser, "email"),
                 Name = GetJsonString(metadata, "name"),
                 PName = GetJsonString(metadata, "first_name"),

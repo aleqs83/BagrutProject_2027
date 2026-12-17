@@ -16,15 +16,22 @@ namespace BagrutProject_2027.ViewModels
         public WishlistViewModel()
         {
             RemoveFromWishlistCommand =
-                new Command<Game>(RemoveGame);
+                new Command<Game>(async game => await RemoveGameAsync(game));
         }
 
-        private void RemoveGame(Game game)
+        private async Task RemoveGameAsync(Game game)
         {
             if (game == null)
                 return;
 
-            DataRepo.RemoveFromWishlist(game);
+            try
+            {
+                await DataRepo.RemoveFromWishlistAsync(game);
+            }
+            catch (Exception ex)
+            {
+                await Shell.Current.DisplayAlertAsync("Wishlist error", ex.Message,"OK");
+            }
         }
     }
 }

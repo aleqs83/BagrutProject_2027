@@ -6,7 +6,7 @@ namespace BagrutProject_2027.Models
 {
     internal class User
     {
-        public int UserId { get; set; }
+        public Guid UserId { get; set; }
         public string Name { get; set; } = "";
         public string Email { get; set; } = "";
         public string PName { get; set; } = "";   // first name

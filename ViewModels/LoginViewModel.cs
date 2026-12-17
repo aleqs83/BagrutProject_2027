@@ -134,6 +134,20 @@ namespace BagrutProject_2027.ViewModels
             // Load this user's personal Wishlist.
             DataRepo.SetCurrentUser(user);
 
+            try
+            {
+                await DataRepo.LoadWishlistAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(
+                    $"Could not load your wishlist: {ex.Message}",
+                    Colors.Red);
+
+                return;
+            }
+
+
             ShowMessage("Login successful!",Colors.Green);
 
             await Task.Delay(700);
