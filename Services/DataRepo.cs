@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Net;
 using System.Threading.Tasks;
 using Microsoft.Maui.Storage;
@@ -14,6 +15,7 @@ namespace BagrutProject_2027.Services
     internal static class DataRepo// this class is used to store the users and their corresponding information
     {
         private static readonly HttpClient Http = new HttpClient();
+        private static bool gamesLoaded = false;
 
         #region A list of games with their corresponding information
         public static ObservableCollection<Game> Games { get; }
@@ -67,7 +69,7 @@ namespace BagrutProject_2027.Services
                     }
                 };
 
-            // The five game definitions.
+
             return new ObservableCollection<Game>
             {
                 new Game
@@ -139,10 +141,219 @@ namespace BagrutProject_2027.Services
                         gamePlatformDict["mobile"]
                     },
                     releaseDate = "November 18, 2011",
-                    CoverImageURL = "minecraft_cover.png"
+                    CoverImageURL = "minecraft_cover_fixed.png"
                 }
+
             };
         }
+        // Loads games and platforms from Supabase.
+        public static async Task LoadGamesAsync()
+        {
+            // Avoid downloading the games repeatedly.
+            if (gamesLoaded)
+                return;
+
+            // Retrieve all three tables.
+            List<GameDto> games =
+                await GetSupabaseTableAsync<GameDto>(
+                    "games?select=id,title,genre,release_date,cover_image_url&order=id.asc");
+
+            List<PlatformDto> platforms =
+                await GetSupabaseTableAsync<PlatformDto>(
+                    "platforms?select=id,name,icon");
+
+            List<GamePlatformDto> gamePlatforms =
+                await GetSupabaseTableAsync<GamePlatformDto>(
+                    "game_platforms?select=game_id,platform_id");
+
+            // Create a lookup for platforms using their IDs.
+            var platformLookup = platforms.ToDictionary(
+                p => p.Id,
+                p => p);
+
+            // Replace the local catalogue with the online catalogue.
+            Games.Clear();
+
+            foreach (GameDto databaseGame in games)
+            {
+                var game = new Game
+                {
+                    GameId = databaseGame.Id,
+                    Title = databaseGame.Title,
+                    genre = databaseGame.Genre,
+                    releaseDate = databaseGame.ReleaseDate,
+                    CoverImageURL = databaseGame.CoverImageUrl,
+
+                    GameConsoles = gamePlatforms
+                        .Where(link => link.GameId == databaseGame.Id)
+                        .Where(link => platformLookup.ContainsKey(link.PlatformId))
+                        .Select(link => platformLookup[link.PlatformId])
+                        .Select(platform => new GameConsole
+                        {
+                            GameConsoleName = platform.Name,
+                            GameConsoleIcon = platform.Icon
+                        })
+                        .ToList()
+                };
+
+                Games.Add(game);
+            }
+
+            // Restore the current user's wishlist using the online game IDs.
+            if (CurrentUser != null)
+                LoadWishlist(CurrentUser.Email);
+
+            gamesLoaded = true;
+        }
+
+        // Sends a GET request to a Supabase table.
+        private static async Task<List<T>> GetSupabaseTableAsync<T>(
+            string tableQuery)
+        {
+            string url =
+                $"{SupabaseSettings.ProjectUrl.TrimEnd('/')}/rest/v1/{tableQuery}";
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get, url);
+
+            request.Headers.Add(
+                "apikey",
+                SupabaseSettings.PublishableKey);
+
+            using HttpResponseMessage response =
+                await Http.SendAsync(request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(
+                    await GetSupabaseErrorAsync(response));
+            }
+
+            string json = await response.Content.ReadAsStringAsync();
+
+            return JsonSerializer.Deserialize<List<T>>(
+                json,
+                new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                }) ?? new List<T>();
+        }
+
+        // These classes describe the columns returned by Supabase.
+        private class GameDto
+        {
+            [JsonPropertyName("id")]
+            public int Id { get; set; }
+
+            [JsonPropertyName("title")]
+            public string? Title { get; set; }
+
+            [JsonPropertyName("genre")]
+            public string? Genre { get; set; }
+
+            [JsonPropertyName("release_date")]
+            public string? ReleaseDate { get; set; }
+
+            [JsonPropertyName("cover_image_url")]
+            public string? CoverImageUrl { get; set; }
+        }
+
+        private class PlatformDto
+        {
+            [JsonPropertyName("id")]
+            public int Id { get; set; }
+
+            [JsonPropertyName("name")]
+            public string? Name { get; set; }
+
+            [JsonPropertyName("icon")]
+            public string? Icon { get; set; }
+        }
+
+        private class GamePlatformDto
+        {
+            [JsonPropertyName("game_id")]
+            public int GameId { get; set; }
+
+            [JsonPropertyName("platform_id")]
+            public int PlatformId { get; set; }
+        }
+
+        //// The five game definitions.
+        //return new ObservableCollection<Game>
+        //{
+        //    new Game
+        //    {
+        //        GameId = 1,
+        //        Title = "The Legend of Zelda: Breath of the Wild",
+        //        genre = "Action-adventure",
+        //        GameConsoles = new List<GameConsole>
+        //        {
+        //            gamePlatformDict["nintendo_switch"]
+        //        },
+        //        releaseDate = "March 3, 2017",
+        //        CoverImageURL =
+        //            "the_legend_of_zelda_breath_of_the_wild.jpg"
+        //    },
+
+        //    new Game
+        //    {
+        //        GameId = 2,
+        //        Title = "Super Mario Odyssey",
+        //        genre = "Platform",
+        //        GameConsoles = new List<GameConsole>
+        //        {
+        //            gamePlatformDict["nintendo_switch"]
+        //        },
+        //        releaseDate = "October 27, 2017",
+        //        CoverImageURL = "super_mario_odyssey.jpg"
+        //    },
+
+        //    new Game
+        //    {
+        //        GameId = 3,
+        //        Title = "Red Dead Redemption 2",
+        //        genre = "Action-adventure",
+        //        GameConsoles = new List<GameConsole>
+        //        {
+        //            gamePlatformDict["playstation_4"],
+        //            gamePlatformDict["xbox_one"],
+        //            gamePlatformDict["pc"]
+        //        },
+        //        releaseDate = "October 26, 2018",
+        //        CoverImageURL = "red_dead_red_2.jpg"
+        //    },
+
+        //    new Game
+        //    {
+        //        GameId = 4,
+        //        Title = "The Witcher 3: Wild Hunt",
+        //        genre = "Action role-playing",
+        //        GameConsoles = new List<GameConsole>
+        //        {
+        //            gamePlatformDict["playstation_4"],
+        //            gamePlatformDict["xbox_one"],
+        //            gamePlatformDict["pc"]
+        //        },
+        //        releaseDate = "May 19, 2015",
+        //        CoverImageURL = "witcher_3.jpg"
+        //    },
+
+        //    new Game
+        //    {
+        //        GameId = 5,
+        //        Title = "Minecraft",
+        //        genre = "Sandbox, survival",
+        //        GameConsoles = new List<GameConsole>
+        //        {
+        //            gamePlatformDict["pc"],
+        //            gamePlatformDict["nintendo_switch"],
+        //            gamePlatformDict["mobile"]
+        //        },
+        //        releaseDate = "November 18, 2011",
+        //        CoverImageURL = "minecraft_cover_fixed.png"
+        //    }
+        //};
         #endregion
 
         #region Wishlist
@@ -238,10 +449,10 @@ namespace BagrutProject_2027.Services
 
             try
             {
-                
+
                 List<int> gameIds = JsonSerializer.Deserialize<List<int>>(json) ?? new List<int>();
 
-                foreach (Game game in Games.Where( g => gameIds.Contains(g.GameId)))
+                foreach (Game game in Games.Where(g => gameIds.Contains(g.GameId)))
                 {
                     Wishlist.Add(game);
                     game.IsInWishlist = true;
@@ -389,3 +600,4 @@ namespace BagrutProject_2027.Services
 
     }
 }
+
