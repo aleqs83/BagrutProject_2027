@@ -1,0 +1,9 @@
+@BagrutProject.Api_HostAddress = http://localhost:5264
+
+### Test IGDB search
+GET {{BagrutProject.Api_HostAddress}}/api/games?search=zelda
+Accept: application/json
+
+### Synchronize Zelda with Supabase
+POST {{BagrutProject.Api_HostAddress}}/api/games/sync?search=zelda
+Accept: application/json
