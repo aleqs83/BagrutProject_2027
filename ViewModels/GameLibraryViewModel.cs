@@ -23,6 +23,7 @@ namespace BagrutProject_2027.ViewModels
 
         // Commands.
         public Command<Game> AddToWishlistCommand { get; }
+        public Command<Game> OpenGameDetailsCommand { get; }
         public Command ToggleMenuCommand { get; }
         public Command OpenWishlistCommand { get; }
         public Command LogoutCommand { get; }
@@ -32,6 +33,9 @@ namespace BagrutProject_2027.ViewModels
             AddToWishlistCommand =
                 new Command<Game>(async game => await AddGameToWishlistAsync(game));
 
+            OpenGameDetailsCommand =
+                new Command<Game>(async game => await OpenGameDetailsAsync(game));
+
             ToggleMenuCommand =
                 new Command(ToggleMenu);
 
@@ -40,6 +44,7 @@ namespace BagrutProject_2027.ViewModels
 
             LogoutCommand =
                 new Command(async () => await LogoutAsync());
+
         }
 
         // Adds the selected game.
@@ -69,6 +74,18 @@ namespace BagrutProject_2027.ViewModels
                     ex.Message,
                     "OK");
             }
+        }
+        private async Task OpenGameDetailsAsync(Game game)
+        {
+            if (game == null)
+                return;
+
+            await Shell.Current.GoToAsync(
+                nameof(GameDetailsPage),
+                new Dictionary<string, object>
+                {
+            { "SelectedGame", game }
+                });
         }
 
         // Opens and closes the dropdown.

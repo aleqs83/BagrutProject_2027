@@ -11,6 +11,10 @@ namespace BagrutProject_2027
             Routing.RegisterRoute(
             nameof(WishlistPage),
             typeof(WishlistPage));
+
+            Routing.RegisterRoute(
+                nameof(GameDetailsPage),
+                typeof(GameDetailsPage));
         }
     }
 }

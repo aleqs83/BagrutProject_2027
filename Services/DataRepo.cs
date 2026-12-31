@@ -241,6 +241,38 @@ namespace BagrutProject_2027.Services
                 }) ?? new List<T>();
         }
 
+
+        public static async Task<List<GameRelationship>> GetRelatedGamesAsync(int gameId)
+        {
+            // Retrieve relationships belonging to the selected game.
+            List<GameRelationshipDto> relationships =
+                await GetSupabaseTableAsync<GameRelationshipDto>(
+                    $"game_relationships?select=parent_game_id,related_game_id,relationship_type&parent_game_id=eq.{gameId}");
+
+            // Convert the database IDs into actual Game objects.
+            List<GameRelationship> relatedGames = new();
+
+            foreach (GameRelationshipDto relationship in relationships)
+            {
+                Game? relatedGame = Games.FirstOrDefault(
+                    game => game.GameId == relationship.RelatedGameId);
+
+                if (relatedGame == null)
+                    continue;
+
+                relatedGames.Add(new GameRelationship
+                {
+                    ParentGameId = relationship.ParentGameId,
+                    RelatedGameId = relationship.RelatedGameId,
+                    RelationshipType = relationship.RelationshipType,
+                    RelatedGame = relatedGame
+                });
+            }
+
+            return relatedGames;
+        }
+
+
         // These classes describe the columns returned by Supabase.
         private class GameDto
         {
@@ -280,6 +312,19 @@ namespace BagrutProject_2027.Services
             [JsonPropertyName("platform_id")]
             public int PlatformId { get; set; }
         }
+
+        private class GameRelationshipDto
+        {
+            [JsonPropertyName("parent_game_id")]
+            public int ParentGameId { get; set; }
+
+            [JsonPropertyName("related_game_id")]
+            public int RelatedGameId { get; set; }
+
+            [JsonPropertyName("relationship_type")]
+            public string RelationshipType { get; set; } = "";
+        }
+
         #endregion
 
         #region Wishlist

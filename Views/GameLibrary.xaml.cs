@@ -12,4 +12,19 @@ public partial class GameLibrary : ContentPage
         // Connect the page to the games stored in DataRepo.
         BindingContext = new GameLibraryViewModel();
     }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+
+        try
+        {
+            await DataRepo.LoadGamesAsync();
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync("Loading Error", ex.Message, "OK");
+        }
+    }
+
 }
